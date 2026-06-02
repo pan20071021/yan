@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>猫咪时光照片墙</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Serif SC", Georgia, serif;
+      background-color: #f8f9fa;
+      color: #333;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: clamp(20px, 4vw, 48px);
+    }
+
+    /* 页头 */
+    .header {
+      text-align: center;
+      margin-bottom: clamp(28px, 5vw, 48px);
+    }
+
+    .header h1 {
+      font-size: clamp(1.75rem, 5vw, 2.5rem);
+      font-weight: 600;
+      color: #2c2c2c;
+      letter-spacing: 0.12em;
+      margin-bottom: 12px;
+    }
+
+    .header p {
+      font-size: clamp(0.9rem, 2.5vw, 1.05rem);
+      color: #6b6b6b;
+      font-weight: 300;
+      letter-spacing: 0.06em;
+    }
+
+    /* 工具栏 */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .btn-add {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      font-weight: 500;
+      color: #fff;
+      background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 50%, #fecfef 100%);
+      background: linear-gradient(135deg, #e8788a, #d4567a);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(212, 86, 122, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-add:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(212, 86, 122, 0.45);
+    }
+
+    .btn-add:focus-visible {
+      outline: 3px solid #e8788a;
+      outline-offset: 3px;
+    }
+
+    .photo-count {
+      font-size: 0.85rem;
+      color: #888;
+    }
+
+    /* 照片网格 */
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 20px;
+    }
+
+    /* 卡片 */
+    .card {
+      position: relative;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      cursor: pointer;
+      transition: box-shadow 0.3s ease, transform 0.3s ease;
+    }
+
+    .card-delete {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 2;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .card:hover .card-delete,
+    .card-delete:focus-visible {
+      opacity: 1;
+    }
+
+    .card-delete:hover {
+      background: rgba(200, 50, 70, 0.9);
+    }
+
+    .card-add {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+      border: 2px dashed #ddd;
+      background: #fff;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .card-add:hover {
+      border-color: #e8788a;
+      background: #fff8fa;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-add-icon {
+      font-size: 2.5rem;
+      color: #e8788a;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .card-add-text {
+      font-size: 0.9rem;
+      color: #888;
+    }
+
+    .gallery-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 20px;
+      color: #999;
+      font-size: 0.95rem;
+    }
+
+    .card:hover {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .card:focus-visible {
+      outline: 3px solid #5b8def;
+      outline-offset: 3px;
+    }
+
+    .card-image-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      background: #e9ecef;
+    }
+
+    .card-image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    .card:hover .card-image-wrap img {
+      transform: scale(1.03);
+    }
+
+    .card-title {
+      padding: 14px 12px 16px;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #444;
+      letter-spacing: 0.04em;
+    }
+
+    /* 模态框 */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .lightbox.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .lightbox-content {
+      position: relative;
+      max-width: 90vw;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: scale(0.95);
+      transition: transform 0.3s ease;
+    }
+
+    .lightbox.active .lightbox-content {
+      transform: scale(1);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: -44px;
+      right: 0;
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      font-size: 1.25rem;
+      line-height: 1;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-close:hover,
+    .lightbox-close:focus-visible {
+      background: rgba(255, 255, 255, 0.3);
+      outline: none;
+    }
+
+    .lightbox-close:focus-visible {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5);
+    }
+
+    .lightbox-close:active {
+      transform: scale(0.92);
+    }
+
+    .lightbox-image {
+      max-width: 90vw;
+      max-height: calc(90vh - 60px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .lightbox-caption {
+      margin-top: 16px;
+      color: #fff;
+      font-size: clamp(1rem, 3vw, 1.2rem);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 添加照片弹窗 */
+    .add-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .add-modal.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .add-panel {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      transform: translateY(12px);
+      transition: transform 0.3s ease;
+    }
+
+    .add-modal.active .add-panel {
+      transform: translateY(0);
+    }
+
+    .add-panel h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #2c2c2c;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .add-preview {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 220px;
+      border-radius: 12px;
+      background: #f0f0f0;
+      overflow: hidden;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .add-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .add-preview-placeholder {
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+
+    .add-field {
+      margin-bottom: 14px;
+    }
+
+    .add-field label {
+      display: block;
+      font-size: 0.85rem;
+      color: #666;
+      margin-bottom: 6px;
+    }
+
+    .add-field input[type="text"] {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 1rem;
+      font-family: inherit;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      transition: border-color 0.2s ease;
+    }
+
+    .add-field input[type="text"]:focus {
+      outline: none;
+      border-color: #e8788a;
+    }
+
+    .btn-pick {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      color: #d4567a;
+      background: #fff5f7;
+      border: 1.5px dashed #e8788a;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .btn-pick:hover {
+      background: #ffe8ee;
+    }
+
+    .add-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .add-actions button {
+      flex: 1;
+      padding: 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      font-weight: 500;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .btn-cancel {
+      background: #f0f0f0;
+      color: #666;
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, #e8788a, #d4567a);
+      color: #fff;
+    }
+
+    .btn-save:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      padding: 12px 24px;
+      background: rgba(44, 44, 44, 0.92);
+      color: #fff;
+      font-size: 0.9rem;
+      border-radius: 999px;
+      z-index: 2000;
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* 移动端：关闭按钮更易点 */
+    @media (max-width: 600px) {
+      .lightbox-close {
+        top: -48px;
+        right: -4px;
+        width: 44px;
+        height: 44px;
+      }
+
+      .card-delete {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <h1>猫咪时光照片墙</h1>
+      <p>记录我家小猫咪的每一个温柔瞬间</p>
+    </header>
+
+    <div class="toolbar">
+      <button type="button" class="btn-add" id="btnOpenAdd" aria-label="添加照片">
+        <span aria-hidden="true">＋</span> 添加照片
+      </button>
+      <span class="photo-count" id="photoCount"></span>
+    </div>
+
+    <main class="gallery" id="gallery" aria-label="照片墙画廊"></main>
+  </div>
+
+  <div
+    class="lightbox"
+    id="lightbox"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="lightboxCaption"
+    aria-hidden="true"
+  >
+    <div class="lightbox-content" id="lightboxContent">
+      <button
+        type="button"
+        class="lightbox-close"
+        id="lightboxClose"
+        aria-label="关闭预览"
+      >✕</button>
+      <img class="lightbox-image" id="lightboxImage" src="" alt="">
+      <p class="lightbox-caption" id="lightboxCaption"></p>
+    </div>
+  </div>
+
+  <div class="add-modal" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle" aria-hidden="true">
+    <div class="add-panel" id="addPanel">
+      <h2 id="addModalTitle">添加猫咪照片</h2>
+      <div class="add-preview" id="addPreview">
+        <span class="add-preview-placeholder">请先选择一张照片</span>
+      </div>
+      <button type="button" class="btn-pick" id="btnPickFile">选择图片</button>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <div class="add-field">
+        <label for="photoTitle">照片标题</label>
+        <input type="text" id="photoTitle" placeholder="例如：午后晒太阳" maxlength="30">
+      </div>
+      <div class="add-actions">
+        <button type="button" class="btn-cancel" id="btnCancelAdd">取消</button>
+        <button type="button" class="btn-save" id="btnSavePhoto" disabled>保存到照片墙</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* 内置照片（与 yan.html 同目录的图片文件，可选保留） */
+    const DEFAULT_PHOTOS = [
+      { src: "1.png", title: "睡梦中的小白", alt: "白色猫咪侧躺在粉色床单上安静睡觉" },
+      { src: "2.png", title: "午后晒太阳", alt: "" },
+    ].map((p) => ({
+      url: p.src,
+      largeUrl: p.largeUrl || p.src,
+      title: p.title,
+      alt: p.alt || p.title,
+      source: "default"
+    }));
+
+    const DB_NAME = "catPhotoWall";
+    const DB_VERSION = 1;
+    const STORE_NAME = "photos";
+
+    const gallery = document.getElementById("gallery");
+    const photoCount = document.getElementById("photoCount");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxContent = document.getElementById("lightboxContent");
+    const lightboxImage = document.getElementById("lightboxImage");
+    const lightboxCaption = document.getElementById("lightboxCaption");
+    const lightboxClose = document.getElementById("lightboxClose");
+    const addModal = document.getElementById("addModal");
+    const addPanel = document.getElementById("addPanel");
+    const addPreview = document.getElementById("addPreview");
+    const fileInput = document.getElementById("fileInput");
+    const photoTitle = document.getElementById("photoTitle");
+    const btnOpenAdd = document.getElementById("btnOpenAdd");
+    const btnPickFile = document.getElementById("btnPickFile");
+    const btnCancelAdd = document.getElementById("btnCancelAdd");
+    const btnSavePhoto = document.getElementById("btnSavePhoto");
+    const toast = document.getElementById("toast");
+
+    let allPhotos = [];
+    let lastFocusedElement = null;
+    let pendingImageData = null;
+    let toastTimer = null;
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showToast(msg) {
+      clearTimeout(toastTimer);
+      toast.textContent = msg;
+      toast.classList.add("show");
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => resolve(req.result);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "id" });
+          }
+        };
+      });
+    }
+
+    async function loadUploadedPhotos() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const list = (req.result || [])
+            .sort((a, b) => b.createdAt - a.createdAt)
+            .map((p) => ({
+              id: p.id,
+              url: p.dataUrl,
+              largeUrl: p.dataUrl,
+              title: p.title,
+              alt: p.alt || p.title,
+              source: "uploaded"
+            }));
+          resolve(list);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveUploadedPhoto(photo) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.add(photo);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteUploadedPhoto(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function compressImage(file, maxSize = 1200, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("图片格式无效"));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSize || h > maxSize) {
+              if (w >= h) {
+                h = Math.round((h / w) * maxSize);
+                w = maxSize;
+              } else {
+                w = Math.round((w / h) * maxSize);
+                h = maxSize;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function refreshPhotos() {
+      const uploaded = await loadUploadedPhotos();
+      allPhotos = [...DEFAULT_PHOTOS, ...uploaded];
+      renderGallery();
+    }
+
+    function renderGallery() {
+      photoCount.textContent = `共 ${allPhotos.length} 张`;
+
+      const cardsHtml = allPhotos.map((photo, index) => {
+        const deleteBtn = photo.source === "uploaded"
+          ? `<button type="button" class="card-delete" data-id="${photo.id}" aria-label="删除照片">✕</button>`
+          : "";
+        return `
+          <article
+            class="card"
+            tabindex="0"
+            role="button"
+            aria-label="查看大图：${escapeHtml(photo.title)}"
+            data-index="${index}"
+          >
+            ${deleteBtn}
+            <div class="card-image-wrap">
+              <img
+                src="${photo.url}"
+                alt="${escapeHtml(photo.alt)}"
+                loading="lazy"
+                width="600"
+                height="600"
+              >
+            </div>
+            <h2 class="card-title">${escapeHtml(photo.title)}</h2>
+          </article>
+        `;
+      }).join("");
+
+      const addCard = `
+        <article class="card card-add" id="cardAdd" tabindex="0" role="button" aria-label="添加照片">
+          <span class="card-add-icon" aria-hidden="true">＋</span>
+          <span class="card-add-text">添加照片</span>
+        </article>
+      `;
+
+      gallery.innerHTML = cardsHtml + addCard;
+
+      gallery.querySelectorAll(".card:not(.card-add)").forEach((card) => {
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".card-delete")) return;
+          openLightbox(Number(card.dataset.index));
+        });
+        card.addEventListener("keydown", (e) => {
+          if (e.target.closest(".card-delete")) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openLightbox(Number(card.dataset.index));
+          }
+        });
+      });
+
+      gallery.querySelectorAll(".card-delete").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          handleDelete(btn.dataset.id);
+        });
+      });
+
+      document.getElementById("cardAdd").addEventListener("click", openAddModal);
+      document.getElementById("cardAdd").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openAddModal();
+        }
+      });
+    }
+
+    async function handleDelete(id) {
+      if (!confirm("确定要删除这张照片吗？")) return;
+      try {
+        await deleteUploadedPhoto(id);
+        showToast("已删除");
+        await refreshPhotos();
+      } catch {
+        showToast("删除失败，请重试");
+      }
+    }
+
+    function openLightbox(index) {
+      const photo = allPhotos[index];
+      if (!photo) return;
+
+      lastFocusedElement = document.activeElement;
+      lightboxImage.src = photo.largeUrl;
+      lightboxImage.alt = photo.alt;
+      lightboxCaption.textContent = photo.title;
+
+      lightbox.classList.add("active");
+      lightbox.setAttribute("aria-hidden", "false");
+      document.body.classList.add("modal-open");
+      lightboxClose.focus();
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove("active");
+      lightbox.setAttribute("aria-hidden", "true");
+      if (!addModal.classList.contains("active")) {
+        document.body.classList.remove("modal-open");
+      }
+      lightboxImage.src = "";
+      if (lastFocusedElement && typeof lastFocusedElement.focus === "function") {
+        lastFocusedElement.focus();
+      }
+    }
+
+    function resetAddForm() {
+      pendingImageData = null;
+      fileInput.value = "";
+      photoTitle.value = "";
+      btnSavePhoto.disabled = true;
+      addPreview.innerHTML = '<span class="add-preview-placeholder">请先选择一张照片</span>';
+    }
+
+    function openAddModal() {
+      resetAddForm();
+      addModal.classList.add("active");
+      addModal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("modal-open");
+      btnPickFile.focus();
+    }
+
+    function closeAddModal() {
+      addModal.classList.remove("active");
+      addModal.setAttribute("aria-hidden", "true");
+      if (!lightbox.classList.contains("active")) {
+        document.body.classList.remove("modal-open");
+      }
+      resetAddForm();
+    }
+
+    async function handleFileSelect(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showToast("请选择图片文件");
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        showToast("图片不能超过 15MB");
+        return;
+      }
+      try {
+        pendingImageData = await compressImage(file);
+        addPreview.innerHTML = `<img src="${pendingImageData}" alt="预览">`;
+        btnSavePhoto.disabled = false;
+        if (!photoTitle.value.trim()) {
+          const name = file.name.replace(/\.[^.]+$/, "");
+          photoTitle.value = name.slice(0, 30);
+        }
+      } catch {
+        showToast("图片处理失败，请换一张试试");
+      }
+    }
+
+    async function handleSavePhoto() {
+      if (!pendingImageData) {
+        showToast("请先选择照片");
+        return;
+      }
+      const title = photoTitle.value.trim() || "未命名";
+      const alt = title;
+
+      btnSavePhoto.disabled = true;
+      btnSavePhoto.textContent = "保存中…";
+
+      try {
+        await saveUploadedPhoto({
+          id: crypto.randomUUID(),
+          title,
+          alt,
+          dataUrl: pendingImageData,
+          createdAt: Date.now()
+        });
+        showToast("照片已添加到照片墙");
+        closeAddModal();
+        await refreshPhotos();
+      } catch (err) {
+        if (err && err.name === "QuotaExceededError") {
+          showToast("存储空间已满，请删除部分照片后再试");
+        } else {
+          showToast("保存失败，请重试");
+        }
+      } finally {
+        btnSavePhoto.disabled = !pendingImageData;
+        btnSavePhoto.textContent = "保存到照片墙";
+      }
+    }
+
+    btnOpenAdd.addEventListener("click", openAddModal);
+    btnPickFile.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (file) handleFileSelect(file);
+    });
+    btnCancelAdd.addEventListener("click", closeAddModal);
+    btnSavePhoto.addEventListener("click", handleSavePhoto);
+    photoTitle.addEventListener("input", () => {
+      btnSavePhoto.disabled = !pendingImageData;
+    });
+
+    addModal.addEventListener("click", (e) => {
+      if (e.target === addModal) closeAddModal();
+    });
+    addPanel.addEventListener("click", (e) => e.stopPropagation());
+
+    lightboxClose.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeLightbox();
+    });
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+    lightboxContent.addEventListener("click", (e) => e.stopPropagation());
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (addModal.classList.contains("active")) closeAddModal();
+      else if (lightbox.classList.contains("active")) closeLightbox();
+    });
+
+    let touchStartY = 0;
+    lightbox.addEventListener("touchstart", (e) => {
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    lightbox.addEventListener("touchend", (e) => {
+      if (e.target !== lightbox) return;
+      if (Math.abs(e.changedTouches[0].clientY - touchStartY) < 10) closeLightbox();
+    });
+
+    refreshPhotos();
+  </script>
+</body>
+</html>
